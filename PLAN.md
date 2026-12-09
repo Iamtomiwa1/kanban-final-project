@@ -36,3 +36,4 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - Dec 9: Moved column deletion into an accessible actions menu with an in-column confirmation panel and explicit card-count acknowledgment. SQL and Supabase queries are unchanged.
 - Dec 9: Added a card checklist migration, optimistic item add/edit/toggle/delete, and text progress on cards. The SQL migration and live account checks remain manual.
 - Dec 9: Moved checklist controls onto collapsible cards, compacted the column Actions button, and kept checklist progress visible. No schema changes.
+- Dec 9: Added checklist drafts to Add/Edit card forms and simplified on-card checklists to immediate checkboxes. Card creation keeps the card and reports checklist-save failures; no schema changes.

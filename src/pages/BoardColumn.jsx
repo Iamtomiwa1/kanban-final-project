@@ -4,6 +4,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 import { supabase } from '../lib/supabase'
 import { ChecklistSection } from './ChecklistSection'
+import { ChecklistDraft } from './ChecklistDraft'
 
 function localToday() {
   const now = new Date()
@@ -15,13 +16,16 @@ function displayDate(value) {
     .format(new Date(`${value}T00:00:00`))
 }
 
-function CardForm({ card, columnId, members, onSaved, onCancel }) {
+function CardForm({ card, columnId, members, checklistItems = [], onSaved, onCancel }) {
   const [title, setTitle] = useState(card?.title ?? '')
   const [description, setDescription] = useState(card?.description ?? '')
   const [assigneeId, setAssigneeId] = useState(
     members.some((member) => member.id === card?.assignee_id) ? card.assignee_id : '',
   )
   const [dueDate, setDueDate] = useState(card?.due_date ?? '')
+  const [draftItems, setDraftItems] = useState(checklistItems.map((item) => ({ ...item })))
+  const [pendingChecklistText, setPendingChecklistText] = useState('')
+  const [createdCardId, setCreatedCardId] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const idPrefix = card ? `edit-${card.id}` : `new-${columnId}`
@@ -32,6 +36,14 @@ function CardForm({ card, columnId, members, onSaved, onCancel }) {
     const cleanTitle = title.trim()
     if (!cleanTitle) {
       setError('Enter a card title.')
+      return
+    }
+    if (draftItems.some((item) => !item.text.trim())) {
+      setError('Each checklist item needs text. Edit it or remove it before saving.')
+      return
+    }
+    if (pendingChecklistText.trim()) {
+      setError('Press Add item or Enter to include the checklist text before saving the card.')
       return
     }
 
@@ -46,19 +58,56 @@ function CardForm({ card, columnId, members, onSaved, onCancel }) {
       if (card) {
         const { data, error: saveError } = await supabase.from('cards')
           .update(values).eq('id', card.id).select('id').single()
-        if (saveError || !data) throw saveError || new Error('Card update could not be confirmed')
+        if (saveError || !data) throw new Error(`Could not save card: ${saveError?.message || 'Card update could not be confirmed'}`)
+
+        const itemRows = draftItems.map((item, position) => ({
+          id: item.id, card_id: card.id, text: item.text.trim(), done: item.done, position,
+        }))
+        if (itemRows.length) {
+          const { data: savedItems, error: itemsError } = await supabase.from('card_checklist_items')
+            .upsert(itemRows, { onConflict: 'id' }).select('id')
+          if (itemsError || savedItems?.length !== itemRows.length) {
+            throw new Error(`Card details saved, but checklist items were not fully saved: ${itemsError?.message || 'Save could not be confirmed'}. Keep this form open and try Save card again.`)
+          }
+        }
+        const removedIds = checklistItems.filter((item) => !draftItems.some((draft) => draft.id === item.id))
+          .map((item) => item.id)
+        if (removedIds.length) {
+          const { data: removed, error: removeError } = await supabase.from('card_checklist_items')
+            .delete().in('id', removedIds).select('id')
+          if (removeError || removed?.length !== removedIds.length) {
+            throw new Error(`Card details saved, but checklist removals were not fully saved: ${removeError?.message || 'Deletion could not be confirmed'}. Keep this form open and try Save card again.`)
+          }
+        }
       } else {
         const { data: lastCard, error: positionError } = await supabase.from('cards')
           .select('position').eq('column_id', columnId)
           .order('position', { ascending: false }).limit(1).maybeSingle()
         if (positionError) throw positionError
-        const { error: saveError } = await supabase.from('cards')
+        const { data: createdCard, error: saveError } = await supabase.from('cards')
           .insert({ ...values, column_id: columnId, position: (lastCard?.position ?? -1) + 1 })
-        if (saveError) throw saveError
+          .select('id').single()
+        if (saveError || !createdCard) throw new Error(`Could not add card: ${saveError?.message || 'Card creation could not be confirmed'}`)
+        if (draftItems.length) {
+          try {
+            const itemRows = draftItems.map((item, position) => ({
+              card_id: createdCard.id, text: item.text.trim(), done: item.done, position,
+            }))
+            const { data: savedItems, error: itemsError } = await supabase.from('card_checklist_items')
+              .insert(itemRows).select('id')
+            if (itemsError || savedItems?.length !== itemRows.length) {
+              throw itemsError || new Error('Checklist save could not be confirmed')
+            }
+          } catch (itemsError) {
+            setCreatedCardId(createdCard.id)
+            setError(`The card was created, but its checklist items were not saved or could not be confirmed: ${itemsError.message || 'Please try again.'} The card remains on this board.`)
+            return
+          }
+        }
       }
       onSaved()
     } catch (saveError) {
-      setError(`Could not ${card ? 'save' : 'add'} card: ${saveError.message || 'Please try again.'}`)
+      setError(saveError.message || 'Could not save card. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -68,27 +117,33 @@ function CardForm({ card, columnId, members, onSaved, onCancel }) {
     <form className="card-form" onSubmit={handleSubmit}>
       <div className="field">
         <label htmlFor={`${idPrefix}-title`}>Card title</label>
-        <input id={`${idPrefix}-title`} type="text" required value={title} onChange={(event) => setTitle(event.target.value)} />
+        <input id={`${idPrefix}-title`} type="text" required value={title} onChange={(event) => setTitle(event.target.value)} disabled={Boolean(createdCardId)} />
       </div>
       <div className="field">
         <label htmlFor={`${idPrefix}-description`}>Description</label>
-        <textarea id={`${idPrefix}-description`} rows="3" value={description} onChange={(event) => setDescription(event.target.value)} />
+        <textarea id={`${idPrefix}-description`} rows="3" value={description} onChange={(event) => setDescription(event.target.value)} disabled={Boolean(createdCardId)} />
       </div>
       <div className="field">
         <label htmlFor={`${idPrefix}-assignee`}>Assignee</label>
-        <select id={`${idPrefix}-assignee`} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
+        <select id={`${idPrefix}-assignee`} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)} disabled={Boolean(createdCardId)}>
           <option value="">Unassigned</option>
           {members.map((member) => <option value={member.id} key={member.id}>{member.name}</option>)}
         </select>
       </div>
       <div className="field">
         <label htmlFor={`${idPrefix}-due`}>Due date</label>
-        <input id={`${idPrefix}-due`} type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+        <input id={`${idPrefix}-due`} type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={Boolean(createdCardId)} />
       </div>
+      <ChecklistDraft idPrefix={idPrefix} items={draftItems} onChange={setDraftItems}
+        onPendingChange={setPendingChecklistText} disabled={saving || Boolean(createdCardId)} />
       {error && <p className="message error" role="alert">{error}</p>}
       <div className="form-actions">
-        <button className="button primary" type="submit" disabled={saving}>{saving ? 'Saving…' : card ? 'Save card' : 'Add card'}</button>
-        <button className="button secondary" type="button" onClick={onCancel} disabled={saving}>Cancel</button>
+        {createdCardId ? (
+          <button className="button primary" type="button" onClick={onSaved}>View saved card</button>
+        ) : (
+          <button className="button primary" type="submit" disabled={saving}>{saving ? 'Saving…' : card ? 'Save card' : 'Add card'}</button>
+        )}
+        <button className="button secondary" type="button" onClick={createdCardId ? onSaved : onCancel} disabled={saving}>{createdCardId ? 'Close' : 'Cancel'}</button>
       </div>
     </form>
   )
@@ -96,7 +151,7 @@ function CardForm({ card, columnId, members, onSaved, onCancel }) {
 
 function CardItem({ card, members, columns, checklistItems, onChecklistChange, onChanged, onMove, moveBusy }) {
   const [editing, setEditing] = useState(false)
-  const [showChecklist, setShowChecklist] = useState(false)
+  const [showChecklist, setShowChecklist] = useState(checklistItems.some((item) => item.card_id === card.id))
   const [checklistBusy, setChecklistBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
@@ -162,7 +217,8 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       {error && <p className="message error" role="alert">{error}</p>}
       {editing ? (
         <div className="card-edit-view">
-          <CardForm card={card} columnId={card.column_id} members={members} onSaved={onChanged} onCancel={() => setEditing(false)} />
+          <CardForm card={card} columnId={card.column_id} members={members} checklistItems={cardChecklist}
+            onSaved={onChanged} onCancel={() => setEditing(false)} />
         </div>
       ) : (
         <div className="card-actions">
