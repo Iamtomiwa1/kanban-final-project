@@ -83,7 +83,7 @@ a { color: #124da8; font-weight: 700; }
 .rename-form { max-width: 680px; margin: 22px 0 30px; }
 .column-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .column-card { min-height: 220px; padding: 20px; background: #fff; border: 1px solid #dbe3ef; border-radius: 14px; }
-.column-card h2 { margin: 0 0 18px; font-size: 1.15rem; overflow-wrap: anywhere; }
+.column-card h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
 .column-card p { color: #56647b; }
 .column-drop-zone { min-height: 120px; border-radius: 10px; }
 .column-drop-zone.drop-over { outline: 3px dashed #1755b8; outline-offset: 4px; }
@@ -98,9 +98,21 @@ a { color: #124da8; font-weight: 700; }
 .task-card.dragging { opacity: .65; box-shadow: 0 12px 30px rgb(23 63 126 / 18%); z-index: 5; }
 .move-field { margin: 14px 0 0; }
 .move-field label { font-size: .88rem; }
-.delete-column-button { width: 100%; margin: 0 0 18px; }
-.column-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
-.column-heading h2 { padding-top: 11px; }
+.column-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
+.column-heading h2 { flex: 1; min-width: 90px; }
+.column-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.column-menu-wrap { position: relative; }
+.menu-trigger { display: inline-flex; align-items: center; gap: 5px; min-height: 48px; padding: 8px 10px; background: #fff; color: #173f7e; border-color: #9fb2ce; }
+.menu-trigger span:first-child { font-size: 1.35rem; line-height: .7; }
+.column-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 180px; padding: 5px; background: #fff; border: 1px solid #9fb2ce; border-radius: 10px; box-shadow: 0 10px 26px rgb(23 63 126 / 18%); }
+.menu-item { display: block; width: 100%; min-height: 48px; padding: 10px 12px; border: 0; border-radius: 7px; background: #fff; color: #17233b; text-align: left; cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: #edf4ff; }
+.menu-item:focus-visible, .delete-acknowledgment input:focus-visible { outline: 3px solid #7eb3ff; outline-offset: 2px; }
+.delete-confirm-panel { margin: 0 0 20px; padding: 16px; border: 2px solid #9fb2ce; border-radius: 12px; background: #f7faff; }
+.delete-confirm-panel h3 { margin: 0 0 8px; font-size: 1rem; }
+.delete-confirm-panel p { margin: 0 0 12px; line-height: 1.5; }
+.delete-acknowledgment { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; line-height: 1.4; cursor: pointer; }
+.delete-acknowledgment input { width: 22px; height: 22px; flex: none; accent-color: #1755b8; }
 .add-column-form { display: flex; align-items: end; gap: 12px; max-width: 680px; margin: 0 0 30px; }
 .add-column-form .field { flex: 1; min-width: 0; margin: 0; }
 .add-column-form .button { width: auto; white-space: nowrap; }

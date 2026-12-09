@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -161,10 +161,39 @@ export function BoardColumn({ column, cards, columns, members, onChanged, onMove
   const [addingCard, setAddingCard] = useState(false)
   const [deletingColumn, setDeletingColumn] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  const [checkingCount, setCheckingCount] = useState(false)
+  const [deleteCount, setDeleteCount] = useState(0)
+  const [deletePanelOpen, setDeletePanelOpen] = useState(false)
+  const [deleteAcknowledged, setDeleteAcknowledged] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButtonRef = useRef(null)
+  const firstMenuItemRef = useRef(null)
+  const deleteCheckboxRef = useRef(null)
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: `column:${column.id}`,
     data: { type: 'column', columnId: column.id },
   })
+
+  useEffect(() => {
+    if (menuOpen) firstMenuItemRef.current?.focus()
+  }, [menuOpen])
+
+  useEffect(() => {
+    if (deletePanelOpen) deleteCheckboxRef.current?.focus()
+  }, [deletePanelOpen])
+
+  function openRename() {
+    setRenameTitle(column.title)
+    setRenaming(true)
+    setMenuOpen(false)
+  }
+
+  function closeDeletePanel() {
+    setDeletePanelOpen(false)
+    setDeleteAcknowledged(false)
+    setDeleteError('')
+    menuButtonRef.current?.focus()
+  }
 
   async function handleRename(event) {
     event.preventDefault()
@@ -190,18 +219,30 @@ export function BoardColumn({ column, cards, columns, members, onChanged, onMove
     }
   }
 
-  async function handleDeleteColumn() {
+  async function openDeletePanel() {
+    setMenuOpen(false)
     setDeleteError('')
-    setDeletingColumn(true)
+    setCheckingCount(true)
     try {
       const { count, error: countError } = await supabase.from('cards')
         .select('id', { count: 'exact', head: true }).eq('column_id', column.id)
       if (countError) throw countError
-      const cardCount = count ?? 0
-      const confirmed = window.confirm(
-        `Delete “${column.title}” and its ${cardCount} card${cardCount === 1 ? '' : 's'}? The cards will be permanently deleted.`,
-      )
-      if (!confirmed) return
+      if (count === null) throw new Error('Card count could not be confirmed')
+      setDeleteCount(count)
+      setDeleteAcknowledged(false)
+      setDeletePanelOpen(true)
+    } catch (error) {
+      setDeleteError(`Could not check this column: ${error.message || 'Please try again.'}`)
+    } finally {
+      setCheckingCount(false)
+    }
+  }
+
+  async function handleDeleteColumn() {
+    if (!deleteAcknowledged || deletingColumn) return
+    setDeleteError('')
+    setDeletingColumn(true)
+    try {
       const { data, error } = await supabase.from('columns')
         .delete().eq('id', column.id).select('id').single()
       if (error || !data) throw error || new Error('Column deletion could not be confirmed')
@@ -217,12 +258,59 @@ export function BoardColumn({ column, cards, columns, members, onChanged, onMove
     <section className="column-card" aria-labelledby={`column-${column.id}`}>
       <div className="column-heading">
         <h2 id={`column-${column.id}`}>{column.title}</h2>
-        <button className="button text-button" type="button" onClick={() => { setRenameTitle(column.title); setRenaming(!renaming) }}>Rename</button>
+        <div className="column-actions">
+          <button className="button text-button" type="button" onClick={openRename}>Rename</button>
+          <div className="column-menu-wrap">
+            <button className="button menu-trigger" type="button" ref={menuButtonRef}
+              aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={`column-menu-${column.id}`}
+              onClick={() => setMenuOpen((open) => !open)}>
+              <span aria-hidden="true">⋯</span><span>Actions</span>
+            </button>
+            {menuOpen && (
+              <div className="column-menu" id={`column-menu-${column.id}`} role="menu" aria-label={`Actions for ${column.title}`}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault()
+                    setMenuOpen(false)
+                    menuButtonRef.current?.focus()
+                  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault()
+                    const items = [...event.currentTarget.querySelectorAll('[role="menuitem"]:not(:disabled)')]
+                    const index = items.indexOf(document.activeElement)
+                    const offset = event.key === 'ArrowDown' ? 1 : -1
+                    items[(index + offset + items.length) % items.length]?.focus()
+                  }
+                }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
+                }}>
+                <button className="menu-item" type="button" role="menuitem" ref={firstMenuItemRef} onClick={openRename}>Rename column</button>
+                <button className="menu-item" type="button" role="menuitem" onClick={openDeletePanel} disabled={checkingCount}>
+                  {checkingCount ? 'Checking cards…' : 'Delete column'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
-      <button className="button danger delete-column-button" type="button" onClick={handleDeleteColumn} disabled={deletingColumn}>
-        {deletingColumn ? 'Checking column…' : 'Delete column'}
-      </button>
-      {deleteError && <p className="message error" role="alert">{deleteError}</p>}
+      {deleteError && !deletePanelOpen && <p className="message error" role="alert">{deleteError}</p>}
+      {deletePanelOpen && (
+        <div className="delete-confirm-panel" role="group" aria-labelledby={`delete-title-${column.id}`}>
+          <h3 id={`delete-title-${column.id}`}>Delete “{column.title}”?</h3>
+          <p>This will permanently delete {deleteCount} card{deleteCount === 1 ? '' : 's'}. This cannot be undone.</p>
+          <label className="delete-acknowledgment">
+            <input type="checkbox" ref={deleteCheckboxRef} checked={deleteAcknowledged} onChange={(event) => setDeleteAcknowledged(event.target.checked)} />
+            <span>I understand {deleteCount === 1 ? 'this' : 'these'} {deleteCount} card{deleteCount === 1 ? '' : 's'} will be deleted.</span>
+          </label>
+          {deleteError && <p className="message error" role="alert">{deleteError}</p>}
+          <div className="form-actions">
+            <button className="button danger" type="button" onClick={handleDeleteColumn} disabled={!deleteAcknowledged || deletingColumn}>
+              {deletingColumn ? 'Deleting…' : 'Delete column'}
+            </button>
+            <button className="button secondary" type="button" onClick={closeDeletePanel} disabled={deletingColumn}>Cancel</button>
+          </div>
+        </div>
+      )}
       {renaming && (
         <form className="inline-form" onSubmit={handleRename}>
           <div className="field">
