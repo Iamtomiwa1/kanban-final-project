@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, useSensor, useSensors } from '@dnd-kit/core'
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { supabase } from '../lib/supabase'
+import { moveCards } from '../lib/moveCards'
 import { BoardColumn } from './BoardColumn'
 
 export function BoardDetail({ boardId }) {
@@ -16,6 +19,14 @@ export function BoardDetail({ boardId }) {
   const [columnTitle, setColumnTitle] = useState('')
   const [columnError, setColumnError] = useState('')
   const [addingColumn, setAddingColumn] = useState(false)
+  const [moveError, setMoveError] = useState('')
+  const [moveBusy, setMoveBusy] = useState(false)
+  const moveInFlight = useRef(false)
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
 
   useEffect(() => {
     let active = true
@@ -112,6 +123,41 @@ export function BoardDetail({ boardId }) {
     }
   }
 
+  async function handleMove(cardId, targetColumnId, overCardId = null) {
+    if (moveInFlight.current) return
+    const move = moveCards(cards, cardId, targetColumnId, overCardId)
+    if (!move) return
+
+    const previousCards = cards
+    moveInFlight.current = true
+    setMoveBusy(true)
+    setMoveError('')
+    setCards(move.nextCards)
+    try {
+      const { error } = await supabase.rpc('reorder_board_cards', {
+        p_board_id: boardId,
+        p_affected_column_ids: move.affectedColumnIds,
+        p_card_ids: move.ordered.map((card) => card.id),
+        p_target_column_ids: move.ordered.map((card) => card.column_id),
+      })
+      if (error) throw error
+    } catch (error) {
+      setCards(previousCards)
+      setMoveError(`Could not save card order: ${error.message || 'Please try again.'} The card was returned to its previous position.`)
+    } finally {
+      moveInFlight.current = false
+      setMoveBusy(false)
+    }
+  }
+
+  function handleDragEnd(event) {
+    const { active, over } = event
+    if (!over || active.data.current?.type !== 'card') return
+    const targetColumnId = over.data.current?.columnId
+    const overCardId = over.data.current?.type === 'card' ? over.id : null
+    handleMove(active.id, targetColumnId, overCardId)
+  }
+
   return (
     <>
       <a className="back-link" href="/boards">← All boards</a>
@@ -143,6 +189,8 @@ export function BoardDetail({ boardId }) {
             <button className="button primary" type="submit" disabled={addingColumn}>{addingColumn ? 'Adding…' : 'Add column'}</button>
           </form>
           {columnError && <p className="message error" role="alert">{columnError}</p>}
+          {moveError && <p className="message error" role="alert">{moveError}</p>}
+          <p className="drag-help">Drag a card by its handle. On a phone, press and hold the handle. With a keyboard, focus the handle, press Space, use arrow keys, then press Space again.</p>
 
           {columns.length === 0 ? (
             <div className="empty-state">
@@ -150,17 +198,22 @@ export function BoardDetail({ boardId }) {
               <p>This board does not have any columns.</p>
             </div>
           ) : (
-            <div className="column-grid">
-              {columns.map((column) => (
-                <BoardColumn
-                  key={column.id}
-                  column={column}
-                  cards={cards.filter((card) => card.column_id === column.id)}
-                  members={members}
-                  onChanged={() => setReloadKey((key) => key + 1)}
-                />
-              ))}
-            </div>
+            <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
+              <div className="column-grid">
+                {columns.map((column) => (
+                  <BoardColumn
+                    key={column.id}
+                    column={column}
+                    columns={columns}
+                    cards={cards.filter((card) => card.column_id === column.id)}
+                    members={members}
+                    onChanged={() => setReloadKey((key) => key + 1)}
+                    onMove={handleMove}
+                    moveBusy={moveBusy}
+                  />
+                ))}
+              </div>
+            </DndContext>
           )}
         </>
       )}

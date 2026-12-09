@@ -85,6 +85,20 @@ a { color: #124da8; font-weight: 700; }
 .column-card { min-height: 220px; padding: 20px; background: #fff; border: 1px solid #dbe3ef; border-radius: 14px; }
 .column-card h2 { margin: 0 0 18px; font-size: 1.15rem; overflow-wrap: anywhere; }
 .column-card p { color: #56647b; }
+.column-drop-zone { min-height: 120px; border-radius: 10px; }
+.column-drop-zone.drop-over { outline: 3px dashed #1755b8; outline-offset: 4px; }
+.drag-help { max-width: 760px; margin: 0 0 24px; color: #485770; line-height: 1.5; }
+.drag-handle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px;
+  margin: 0 0 10px; padding: 8px 14px; background: #e8f0fc;
+  color: #173f7e; border: 1px solid #98b9e8; touch-action: none;
+  cursor: grab;
+}
+.drag-handle:active { cursor: grabbing; }
+.task-card.dragging { opacity: .65; box-shadow: 0 12px 30px rgb(23 63 126 / 18%); z-index: 5; }
+.move-field { margin: 14px 0 0; }
+.move-field label { font-size: .88rem; }
+.delete-column-button { width: 100%; margin: 0 0 18px; }
 .column-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
 .column-heading h2 { padding-top: 11px; }
 .add-column-form { display: flex; align-items: end; gap: 12px; max-width: 680px; margin: 0 0 30px; }

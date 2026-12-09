@@ -16,7 +16,7 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 | Dec 9 | Sign up, log in, logout, and a protected boards placeholder. |
 | Dec 10 | Board list, creation, detail, and rename; column add/rename and card CRUD. |
 | Dec 11 | Verify cards, dates, and member assignees with real accounts. |
-| Dec 12 | Saved drag/reorder and teammate invitations. |
+| Dec 12 | Saved drag/reorder and teammate invitations, each in a separate task. |
 | Dec 13 | Final checks, documentation, and public Netlify deployment. |
 
 ## Risks
@@ -32,3 +32,4 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - Dec 8: Added Supabase Auth pages, session restoration, protected boards placeholder, and responsive layout for task 2. Real-account checks remain for the student.
 - Dec 8: Added member-visible board list, board creation with default columns and cleanup on failure, board detail, and board rename for task 3. Live Supabase checks remain for the student.
 - Dec 9: Added ordered columns and cards, column add/rename, card add/edit/delete, member assignees, due dates, and overdue labels for task 4. Live account and mobile checks remain.
+- Dec 9: Added dnd-kit card moves, a one-request reorder RPC migration, a keyboard move menu, and column deletion for task 5. The new migration and live interaction checks remain manual.
