@@ -40,7 +40,7 @@ export function BoardsPage({ user, boardId }) {
       </header>
       {error && <p className="message error" role="alert">{error}</p>}
       <section className="board-content">
-        {boardId ? <BoardDetail boardId={boardId} /> : <BoardList user={user} name={name} />}
+        {boardId ? <BoardDetail boardId={boardId} user={user} /> : <BoardList user={user} name={name} />}
       </section>
     </main>
   )

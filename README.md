@@ -19,6 +19,10 @@ The first task establishes the project and database schema. Product features wil
 - `card_checklist_items` belongs to a card. Each item has text, a `done` flag, and a position. Deleting a card deletes its checklist items.
 - Row Level Security on every table limits access to the relevant board's members. The checklist policies follow the card through its column to the board.
 
+## Inviting teammates
+
+Board owners can invite an email address from the board's Members section. The teammate must sign up first. The app calls `invite_to_board` so it can add membership without making every profile publicly readable. Members appear in the board list and card assignee dropdown after the invite succeeds.
+
 ## What Codex wrote and what I changed
 
 _Fill in this section for the final project submission._

@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { moveCards } from '../lib/moveCards'
 import { BoardColumn } from './BoardColumn'
 
-export function BoardDetail({ boardId }) {
+export function BoardDetail({ boardId, user }) {
   const [board, setBoard] = useState(null)
   const [columns, setColumns] = useState([])
   const [cards, setCards] = useState([])
@@ -22,6 +22,10 @@ export function BoardDetail({ boardId }) {
   const [addingColumn, setAddingColumn] = useState(false)
   const [moveError, setMoveError] = useState('')
   const [moveBusy, setMoveBusy] = useState(false)
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteError, setInviteError] = useState('')
+  const [inviteSuccess, setInviteSuccess] = useState('')
+  const [inviting, setInviting] = useState(false)
   const moveInFlight = useRef(false)
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -36,7 +40,7 @@ export function BoardDetail({ boardId }) {
     async function loadBoard() {
       try {
         const [boardResult, columnsResult, membersResult] = await Promise.all([
-          supabase.from('boards').select('id, name').eq('id', boardId).maybeSingle(),
+          supabase.from('boards').select('id, name, owner_id').eq('id', boardId).maybeSingle(),
           supabase.from('columns').select('id, title, position').eq('board_id', boardId).order('position'),
           supabase.from('board_members').select('user_id, role').eq('board_id', boardId),
         ])
@@ -76,8 +80,13 @@ export function BoardDetail({ boardId }) {
         setChecklistItems(checklistResult.data ?? [])
         setMembers(memberRows.map((member) => {
           const profile = profilesById.get(member.user_id)
-          return { id: member.user_id, name: profile?.name?.trim() || profile?.email || 'Unnamed member' }
-        }))
+          return {
+            id: member.user_id,
+            name: profile?.name?.trim() || profile?.email || 'Unnamed member',
+            email: profile?.email || 'Email unavailable',
+            role: member.role,
+          }
+        }).sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === 'owner' ? -1 : 1)))
       } catch (error) {
         if (active) setLoadError(error.message || 'Could not load board. Please try again.')
       } finally {
@@ -129,6 +138,35 @@ export function BoardDetail({ boardId }) {
       setColumnError(`Could not add column: ${error.message || 'Please try again.'}`)
     } finally {
       setAddingColumn(false)
+    }
+  }
+
+  async function handleInvite(event) {
+    event.preventDefault()
+    setInviteError('')
+    setInviteSuccess('')
+    const email = inviteEmail.trim()
+    if (!email) {
+      setInviteError('Enter your teammate’s email.')
+      return
+    }
+    setInviting(true)
+    try {
+      const { error } = await supabase.rpc('invite_to_board', {
+        p_board_id: boardId,
+        p_email: email,
+      })
+      if (error) throw error
+      setInviteSuccess(`Added ${email}`)
+      setInviteEmail('')
+      setReloadKey((key) => key + 1)
+    } catch (error) {
+      const message = error.message || 'Please try again.'
+      if (/has not signed up yet/i.test(message)) setInviteError('That email has not signed up yet')
+      else if (/only the board owner can invite teammates/i.test(message)) setInviteError('Only the board owner can invite teammates')
+      else setInviteError(`Could not invite teammate: ${message}`)
+    } finally {
+      setInviting(false)
     }
   }
 
@@ -196,6 +234,35 @@ export function BoardDetail({ boardId }) {
             <button className="button secondary" type="submit" disabled={renaming}>{renaming ? 'Saving…' : 'Save name'}</button>
           </form>
           {renameError && <p className="message error" role="alert">{renameError}</p>}
+
+          <section className="members-section" aria-labelledby="members-title">
+            <h2 id="members-title">Members</h2>
+            {members.length === 0 ? <p>No members found for this board.</p> : (
+              <ul className="members-list">
+                {members.map((member) => (
+                  <li key={member.id} className="member-row">
+                    <strong>{member.name}</strong>
+                    <span>{member.email}</span>
+                    <span className="member-role">{member.role === 'owner' ? 'Owner' : 'Member'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {board.owner_id === user.id && (
+              <form className="invite-form" onSubmit={handleInvite}>
+                <div className="field">
+                  <label htmlFor="teammate-email">Teammate&apos;s email</label>
+                  <input id="teammate-email" type="email" autoComplete="email" inputMode="email" required
+                    value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} />
+                </div>
+                <button className="button primary" type="submit" disabled={inviting}>
+                  {inviting ? 'Inviting…' : 'Invite'}
+                </button>
+              </form>
+            )}
+            {inviteError && <p className="message error" role="alert">{inviteError}</p>}
+            {inviteSuccess && <p className="message success" role="status">{inviteSuccess}</p>}
+          </section>
 
           <form className="add-column-form" onSubmit={handleAddColumn}>
             <div className="field">
