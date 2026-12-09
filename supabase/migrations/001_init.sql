@@ -162,10 +162,11 @@ on public.profiles for update to authenticated
 using (id = (select auth.uid()))
 with check (id = (select auth.uid()));
 
--- Boards SELECT: a board is visible only to its members.
+-- Boards SELECT: the owner can see their own board so INSERT ... RETURNING
+-- works before the trigger adds them to board_members; members can also see it.
 create policy "boards_select_member"
 on public.boards for select to authenticated
-using (public.is_board_member(id));
+using (owner_id = (select auth.uid()) or public.is_board_member(id));
 
 -- Boards INSERT: a signed-in user may create only a board they own. The
 -- trigger then adds the owner to board_members in the same transaction.
@@ -262,3 +263,5 @@ grant select, insert, delete on public.boards to authenticated;
 grant update (name) on public.boards to authenticated;
 grant select on public.board_members to authenticated;
 grant select, insert, update, delete on public.columns, public.cards to authenticated;
+revoke execute on function public.is_board_member(uuid) from anon;
+revoke execute on function public.invite_to_board(uuid, text) from anon;
