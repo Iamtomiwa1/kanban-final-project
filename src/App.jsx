@@ -11,6 +11,9 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
   const path = window.location.pathname
+  const boardMatch = path.match(/^\/boards\/([^/]+)\/?$/)
+  const boardId = boardMatch?.[1] ?? null
+  const isBoardsList = path === '/boards' || path === '/boards/'
 
   useEffect(() => {
     let active = true
@@ -39,10 +42,10 @@ export default function App() {
     if (loading) return
     if (!session && path !== '/login' && path !== '/signup') {
       window.location.replace('/login')
-    } else if (session && (path === '/login' || path === '/signup' || path === '/')) {
+    } else if (session && !isBoardsList && !boardId) {
       window.location.replace('/boards')
     }
-  }, [loading, path, session])
+  }, [loading, path, session, isBoardsList, boardId])
 
   if (loading) return <LoadingScreen />
   if (!session) {
@@ -50,6 +53,6 @@ export default function App() {
     if (path === '/login') return <AuthPage mode="login" />
     return <LoadingScreen />
   }
-  if (path === '/login' || path === '/signup' || path === '/') return <LoadingScreen />
-  return <BoardsPage user={session.user} />
+  if (!isBoardsList && !boardId) return <LoadingScreen />
+  return <BoardsPage user={session.user} boardId={boardId} />
 }

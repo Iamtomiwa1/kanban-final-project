@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { BoardList } from './BoardList'
+import { BoardDetail } from './BoardDetail'
 
-export function BoardsPage({ user }) {
+export function BoardsPage({ user, boardId }) {
   const fallbackName = user.user_metadata?.name || user.email || 'there'
   const [name, setName] = useState(fallbackName)
   const [error, setError] = useState('')
@@ -38,13 +40,7 @@ export function BoardsPage({ user }) {
       </header>
       {error && <p className="message error" role="alert">{error}</p>}
       <section className="board-content">
-        <p className="eyebrow">Your workspace</p>
-        <h1>Your boards</h1>
-        <p className="greeting">Hi, {name}.</p>
-        <div className="empty-state">
-          <h2>Boards are coming next</h2>
-          <p>Your account is ready. Board creation will be added in the next task.</p>
-        </div>
+        {boardId ? <BoardDetail boardId={boardId} /> : <BoardList user={user} name={name} />}
       </section>
     </main>
   )
