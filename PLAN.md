@@ -1,0 +1,31 @@
+# Kanban final project plan
+
+## Goal
+
+Deliver a public Kanban board where authenticated teammates can manage shared work while Row Level Security protects every board.
+
+## Scope
+
+Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop, and Netlify deployment. Each implementation task covers one feature and ends with a commit and manual checks.
+
+## Milestones
+
+| Date | Milestone |
+| --- | --- |
+| Dec 8 | Scaffold, project instructions, plan, and reviewed SQL migration. |
+| Dec 9 | Sign up, log in, and private board list. |
+| Dec 10 | Board creation and column add/rename. |
+| Dec 11 | Card fields and assignee selection. |
+| Dec 12 | Saved drag/reorder and teammate invitations. |
+| Dec 13 | Final checks, documentation, and public Netlify deployment. |
+
+## Risks
+
+- The migration must be applied manually before Supabase-backed features can work.
+- RLS and multi-user behavior need checks with separate real accounts; a local build alone cannot prove access control.
+- Drag ordering needs care when simultaneous users move cards.
+- Netlify environment variables and redirect behavior need verification on the deployed URL.
+
+## Changelog
+
+- Dec 8: Created project instructions and starter plan; scaffold and migration are part of the first task.
