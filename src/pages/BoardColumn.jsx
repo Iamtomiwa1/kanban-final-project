@@ -3,6 +3,7 @@ import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { supabase } from '../lib/supabase'
+import { ChecklistSection } from './ChecklistSection'
 
 function localToday() {
   const now = new Date()
@@ -93,12 +94,15 @@ function CardForm({ card, columnId, members, onSaved, onCancel }) {
   )
 }
 
-function CardItem({ card, members, columns, onChanged, onMove, moveBusy }) {
+function CardItem({ card, members, columns, checklistItems, onChecklistChange, onChanged, onMove, moveBusy }) {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
   const assignee = members.find((member) => member.id === card.assignee_id)
   const overdue = card.due_date && card.due_date < localToday()
+  const cardChecklist = checklistItems.filter((item) => item.card_id === card.id)
+    .sort((a, b) => a.position - b.position)
+  const doneCount = cardChecklist.filter((item) => item.done).length
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card', columnId: card.column_id },
@@ -132,6 +136,7 @@ function CardItem({ card, members, columns, onChanged, onMove, moveBusy }) {
       {card.description && <p className="task-description">{card.description}</p>}
       <p className="task-meta">Assignee: {assignee?.name ?? (card.assignee_id ? 'Former member' : 'Unassigned')}</p>
       {card.due_date && <p className="task-meta">Due: {displayDate(card.due_date)} {overdue && <strong className="overdue">Overdue</strong>}</p>}
+      <p className="task-meta">Checklist: {doneCount} of {cardChecklist.length} done</p>
       <div className="field move-field">
         <label htmlFor={`move-${card.id}`}>Move to another column</label>
         <select id={`move-${card.id}`} value="" onChange={(event) => onMove(card.id, event.target.value)} disabled={moveBusy}>
@@ -142,7 +147,11 @@ function CardItem({ card, members, columns, onChanged, onMove, moveBusy }) {
       </div>
       {error && <p className="message error" role="alert">{error}</p>}
       {editing ? (
-        <CardForm card={card} columnId={card.column_id} members={members} onSaved={onChanged} onCancel={() => setEditing(false)} />
+        <div className="card-edit-view">
+          <CardForm card={card} columnId={card.column_id} members={members} onSaved={onChanged} onCancel={() => setEditing(false)} />
+          <ChecklistSection cardId={card.id} items={cardChecklist}
+            onItemsChange={(nextItems) => onChecklistChange(card.id, nextItems)} />
+        </div>
       ) : (
         <div className="card-actions">
           <button className="button secondary" type="button" onClick={() => setEditing(true)}>Edit card</button>
@@ -153,7 +162,7 @@ function CardItem({ card, members, columns, onChanged, onMove, moveBusy }) {
   )
 }
 
-export function BoardColumn({ column, cards, columns, members, onChanged, onMove, moveBusy }) {
+export function BoardColumn({ column, cards, columns, checklistItems, members, onChanged, onChecklistChange, onMove, moveBusy }) {
   const [renaming, setRenaming] = useState(false)
   const [renameTitle, setRenameTitle] = useState(column.title)
   const [renameBusy, setRenameBusy] = useState(false)
@@ -325,7 +334,8 @@ export function BoardColumn({ column, cards, columns, members, onChanged, onMove
         <SortableContext items={cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
           {cards.length === 0 ? <p className="column-empty">No cards yet. Drop a card here.</p> : (
             <ul className="task-list">{cards.map((card) => (
-              <CardItem card={card} members={members} columns={columns} onChanged={onChanged}
+              <CardItem card={card} members={members} columns={columns} checklistItems={checklistItems}
+                onChecklistChange={onChecklistChange} onChanged={onChanged}
                 onMove={onMove} moveBusy={moveBusy} key={card.id} />
             ))}</ul>
           )}

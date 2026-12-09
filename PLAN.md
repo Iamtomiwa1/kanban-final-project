@@ -34,3 +34,4 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - Dec 9: Added ordered columns and cards, column add/rename, card add/edit/delete, member assignees, due dates, and overdue labels for task 4. Live account and mobile checks remain.
 - Dec 9: Added dnd-kit card moves, a one-request reorder RPC migration, a keyboard move menu, and column deletion for task 5. The new migration and live interaction checks remain manual.
 - Dec 9: Moved column deletion into an accessible actions menu with an in-column confirmation panel and explicit card-count acknowledgment. SQL and Supabase queries are unchanged.
+- Dec 9: Added a card checklist migration, optimistic item add/edit/toggle/delete, and text progress on cards. The SQL migration and live account checks remain manual.

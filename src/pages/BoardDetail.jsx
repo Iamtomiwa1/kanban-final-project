@@ -9,6 +9,7 @@ export function BoardDetail({ boardId }) {
   const [board, setBoard] = useState(null)
   const [columns, setColumns] = useState([])
   const [cards, setCards] = useState([])
+  const [checklistItems, setChecklistItems] = useState([])
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -58,13 +59,21 @@ export function BoardDetail({ boardId }) {
         ])
         if (cardsResult.error) throw new Error(`Could not load cards: ${cardsResult.error.message}`)
         if (profilesResult.error) throw new Error(`Could not load assignees: ${profilesResult.error.message}`)
+        const loadedCards = cardsResult.data ?? []
+        const checklistResult = loadedCards.length
+          ? await supabase.from('card_checklist_items')
+            .select('id, card_id, text, done, position')
+            .in('card_id', loadedCards.map((card) => card.id)).order('position')
+          : { data: [], error: null }
+        if (checklistResult.error) throw new Error(`Could not load checklists: ${checklistResult.error.message}`)
         if (!active) return
 
         const profilesById = new Map((profilesResult.data ?? []).map((profile) => [profile.id, profile]))
         setBoard(boardResult.data)
         setNewName(boardResult.data.name)
         setColumns(loadedColumns)
-        setCards(cardsResult.data ?? [])
+        setCards(loadedCards)
+        setChecklistItems(checklistResult.data ?? [])
         setMembers(memberRows.map((member) => {
           const profile = profilesById.get(member.user_id)
           return { id: member.user_id, name: profile?.name?.trim() || profile?.email || 'Unnamed member' }
@@ -158,6 +167,13 @@ export function BoardDetail({ boardId }) {
     handleMove(active.id, targetColumnId, overCardId)
   }
 
+  function updateChecklistForCard(cardId, nextItems) {
+    setChecklistItems((current) => [
+      ...current.filter((item) => item.card_id !== cardId),
+      ...nextItems,
+    ])
+  }
+
   return (
     <>
       <a className="back-link" href="/boards">← All boards</a>
@@ -206,8 +222,10 @@ export function BoardDetail({ boardId }) {
                     column={column}
                     columns={columns}
                     cards={cards.filter((card) => card.column_id === column.id)}
+                    checklistItems={checklistItems}
                     members={members}
                     onChanged={() => setReloadKey((key) => key + 1)}
+                    onChecklistChange={updateChecklistForCard}
                     onMove={handleMove}
                     moveBusy={moveBusy}
                   />

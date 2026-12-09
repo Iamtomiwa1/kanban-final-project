@@ -131,6 +131,16 @@ a { color: #124da8; font-weight: 700; }
 .card-form .field { margin-bottom: 14px; }
 .card-form .primary { width: auto; }
 .add-card-button { width: 100%; }
+.checklist-section { margin: 16px 0 4px; padding: 16px; border: 1px solid #c7d5e9; border-radius: 12px; background: #fff; }
+.checklist-section h4 { margin: 0 0 6px; font-size: 1rem; }
+.checklist-progress { margin: 0 0 14px; font-weight: 700; color: #173f7e; }
+.checklist-list { display: grid; gap: 10px; padding: 0; margin: 0 0 18px; list-style: none; }
+.checklist-item { padding: 12px; border: 1px solid #dbe3ef; border-radius: 10px; overflow-wrap: anywhere; }
+.checklist-check { display: flex; align-items: center; gap: 10px; min-height: 48px; line-height: 1.4; cursor: pointer; }
+.checklist-check input { flex: none; width: 22px; height: 22px; accent-color: #1755b8; }
+.checklist-check input:focus-visible { outline: 3px solid #7eb3ff; outline-offset: 2px; }
+.checklist-edit-form .field, .checklist-add-form .field { margin-bottom: 12px; }
+.checklist-add-form .primary { width: 100%; }
 @media (max-width: 480px) {
   .board-header { padding: 12px 16px; }
   .board-content { padding: 36px 16px; }
