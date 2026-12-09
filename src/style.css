@@ -7,7 +7,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 280px; }
-button, input { font: inherit; }
+button, input, textarea, select { font: inherit; }
 .centered-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
 .auth-card {
   width: min(100%, 430px);
@@ -23,12 +23,13 @@ h1 { margin: 18px 0 8px; font-size: clamp(1.75rem, 5vw, 2.2rem); letter-spacing:
 .intro { margin: 0 0 28px; }
 .field { margin-bottom: 18px; }
 .field label { display: block; margin-bottom: 8px; font-weight: 650; }
-.field input {
+.field input, .field textarea, .field select {
   width: 100%; min-height: 48px; padding: 11px 13px;
   border: 1px solid #98a7bd; border-radius: 10px;
   background: #fff; color: #17233b;
 }
-.field input:focus-visible, .button:focus-visible, a:focus-visible { outline: 3px solid #7eb3ff; outline-offset: 2px; }
+.field textarea { resize: vertical; }
+.field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible, .button:focus-visible, a:focus-visible { outline: 3px solid #7eb3ff; outline-offset: 2px; }
 .field-hint { margin: 6px 0 0; font-size: .88rem; color: #485770; }
 .button {
   min-height: 48px; padding: 11px 20px; border-radius: 10px;
@@ -39,6 +40,10 @@ h1 { margin: 18px 0 8px; font-size: clamp(1.75rem, 5vw, 2.2rem); letter-spacing:
 .primary:hover:not(:disabled) { background: #10448f; }
 .secondary { background: #fff; color: #174996; border-color: #9fb2ce; }
 .secondary:hover:not(:disabled) { background: #edf4ff; }
+.danger { background: #fff; color: #8a211d; border-color: #dba6a1; }
+.danger:hover:not(:disabled) { background: #fff0ee; }
+.text-button { color: #124da8; background: transparent; padding: 10px; }
+.text-button:hover { background: #edf4ff; }
 .switch-auth { margin: 24px 0 0; text-align: center; line-height: 1.5; }
 .switch-auth a { display: inline-block; padding: 12px 8px; }
 a { color: #124da8; font-weight: 700; }
@@ -80,6 +85,26 @@ a { color: #124da8; font-weight: 700; }
 .column-card { min-height: 220px; padding: 20px; background: #fff; border: 1px solid #dbe3ef; border-radius: 14px; }
 .column-card h2 { margin: 0 0 18px; font-size: 1.15rem; overflow-wrap: anywhere; }
 .column-card p { color: #56647b; }
+.column-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+.column-heading h2 { padding-top: 11px; }
+.add-column-form { display: flex; align-items: end; gap: 12px; max-width: 680px; margin: 0 0 30px; }
+.add-column-form .field { flex: 1; min-width: 0; margin: 0; }
+.add-column-form .button { width: auto; white-space: nowrap; }
+.inline-form { margin: 0 0 20px; }
+.inline-form .button { width: 100%; }
+.column-empty { padding: 20px 0; }
+.task-list { padding: 0; margin: 0 0 20px; list-style: none; display: grid; gap: 12px; }
+.task-card { padding: 16px; border: 1px solid #dbe3ef; border-radius: 12px; background: #f7faff; }
+.task-card h3 { margin: 0 0 10px; font-size: 1rem; overflow-wrap: anywhere; }
+.task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-meta { margin: 8px 0; font-size: .9rem; }
+.overdue { display: inline-block; margin-left: 5px; color: #8a211d; }
+.card-actions, .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.card-actions .button, .form-actions .button { flex: 1; min-width: 110px; }
+.card-form { padding: 16px; margin: 12px 0; background: #eef4fd; border-radius: 12px; }
+.card-form .field { margin-bottom: 14px; }
+.card-form .primary { width: auto; }
+.add-card-button { width: 100%; }
 @media (max-width: 480px) {
   .board-header { padding: 12px 16px; }
   .board-content { padding: 36px 16px; }
@@ -88,6 +113,9 @@ a { color: #124da8; font-weight: 700; }
   .create-form, .rename-form { display: block; }
   .create-form .field, .rename-form .field { margin-bottom: 12px; }
   .create-form .button, .rename-form .button { width: 100%; }
+  .add-column-form { display: block; }
+  .add-column-form .field { margin-bottom: 12px; }
+  .add-column-form .button { width: 100%; }
   .column-grid { grid-template-columns: 1fr; }
   .column-card { min-height: 150px; }
 }
