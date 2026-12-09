@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-export function ChecklistSection({ cardId, items, onItemsChange }) {
+export function ChecklistSection({ cardId, items, onItemsChange, onBusyChange }) {
   const [newText, setNewText] = useState('')
   const [editingId, setEditingId] = useState(null)
   const [editText, setEditText] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const doneCount = items.filter((item) => item.done).length
 
   async function handleAdd(event) {
     event.preventDefault()
@@ -24,6 +23,7 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
     onItemsChange([...items, { id: temporaryId, card_id: cardId, text: cleanText, done: false, position }])
     setNewText('')
     setSaving(true)
+    onBusyChange(true)
     try {
       const { data, error: saveError } = await supabase.from('card_checklist_items')
         .insert({ card_id: cardId, text: cleanText, done: false, position })
@@ -36,6 +36,7 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
       setError(`Could not add item: ${saveError.message || 'Please try again.'}`)
     } finally {
       setSaving(false)
+      onBusyChange(false)
     }
   }
 
@@ -46,6 +47,7 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
     const nextDone = !item.done
     onItemsChange(items.map((entry) => entry.id === item.id ? { ...entry, done: nextDone } : entry))
     setSaving(true)
+    onBusyChange(true)
     try {
       const { data, error: saveError } = await supabase.from('card_checklist_items')
         .update({ done: nextDone }).eq('id', item.id).select('id').single()
@@ -55,6 +57,7 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
       setError(`Could not update item: ${saveError.message || 'Please try again.'}`)
     } finally {
       setSaving(false)
+      onBusyChange(false)
     }
   }
 
@@ -70,6 +73,7 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
     const previous = items
     onItemsChange(items.map((item) => item.id === editingId ? { ...item, text: cleanText } : item))
     setSaving(true)
+    onBusyChange(true)
     try {
       const { data, error: saveError } = await supabase.from('card_checklist_items')
         .update({ text: cleanText }).eq('id', editingId).select('id').single()
@@ -80,6 +84,7 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
       setError(`Could not edit item: ${saveError.message || 'Please try again.'}`)
     } finally {
       setSaving(false)
+      onBusyChange(false)
     }
   }
 
@@ -89,6 +94,7 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
     const previous = items
     onItemsChange(items.filter((entry) => entry.id !== item.id))
     setSaving(true)
+    onBusyChange(true)
     try {
       const { data, error: deleteError } = await supabase.from('card_checklist_items')
         .delete().eq('id', item.id).select('id').single()
@@ -98,13 +104,13 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
       setError(`Could not delete item: ${deleteError.message || 'Please try again.'}`)
     } finally {
       setSaving(false)
+      onBusyChange(false)
     }
   }
 
   return (
     <section className="checklist-section" aria-labelledby={`checklist-title-${cardId}`}>
       <h4 id={`checklist-title-${cardId}`}>Checklist</h4>
-      <p className="checklist-progress">{doneCount} of {items.length} done</p>
       {items.length === 0 && <p>No checklist items yet.</p>}
       {items.length > 0 && (
         <ul className="checklist-list">
@@ -129,11 +135,13 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
                   </div>
                 </form>
               ) : (
-                <div className="form-actions">
-                  <button className="button secondary" type="button" disabled={saving}
-                    onClick={() => { setEditingId(item.id); setEditText(item.text); setError('') }}>Edit item</button>
-                  <button className="button danger" type="button" disabled={saving}
-                    onClick={() => handleDelete(item)}>Delete item</button>
+                <div className="checklist-item-actions">
+                  <button className="button secondary compact-action" type="button" disabled={saving}
+                    onClick={() => { setEditingId(item.id); setEditText(item.text); setError('') }}>Edit</button>
+                  <button className="button danger compact-action" type="button" disabled={saving}
+                    onClick={() => handleDelete(item)} aria-label={`Delete item: ${item.text}`}>
+                    <span aria-hidden="true">×</span><span className="sr-only">Delete item</span>
+                  </button>
                 </div>
               )}
             </li>
@@ -142,11 +150,11 @@ export function ChecklistSection({ cardId, items, onItemsChange }) {
       )}
       <form className="checklist-add-form" onSubmit={handleAdd}>
         <div className="field">
-          <label htmlFor={`checklist-new-${cardId}`}>New checklist item</label>
+          <label htmlFor={`checklist-new-${cardId}`}>Add checklist item</label>
           <input id={`checklist-new-${cardId}`} type="text" required value={newText}
             onChange={(event) => setNewText(event.target.value)} disabled={saving} />
         </div>
-        <button className="button primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Add item'}</button>
+        <button className="button primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Add'}</button>
       </form>
       {error && <p className="message error" role="alert">{error}</p>}
     </section>

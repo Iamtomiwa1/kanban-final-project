@@ -96,6 +96,8 @@ function CardForm({ card, columnId, members, onSaved, onCancel }) {
 
 function CardItem({ card, members, columns, checklistItems, onChecklistChange, onChanged, onMove, moveBusy }) {
   const [editing, setEditing] = useState(false)
+  const [showChecklist, setShowChecklist] = useState(false)
+  const [checklistBusy, setChecklistBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
   const assignee = members.find((member) => member.id === card.assignee_id)
@@ -137,6 +139,18 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       <p className="task-meta">Assignee: {assignee?.name ?? (card.assignee_id ? 'Former member' : 'Unassigned')}</p>
       {card.due_date && <p className="task-meta">Due: {displayDate(card.due_date)} {overdue && <strong className="overdue">Overdue</strong>}</p>}
       <p className="task-meta">Checklist: {doneCount} of {cardChecklist.length} done</p>
+      <button className="button secondary checklist-toggle" type="button"
+        aria-expanded={showChecklist} aria-controls={`checklist-${card.id}`}
+        onClick={() => setShowChecklist((shown) => !shown)} disabled={checklistBusy}>
+        {showChecklist ? 'Hide checklist' : 'Show checklist'}
+      </button>
+      {showChecklist && (
+        <div id={`checklist-${card.id}`}>
+          <ChecklistSection cardId={card.id} items={cardChecklist}
+            onItemsChange={(nextItems) => onChecklistChange(card.id, nextItems)}
+            onBusyChange={setChecklistBusy} />
+        </div>
+      )}
       <div className="field move-field">
         <label htmlFor={`move-${card.id}`}>Move to another column</label>
         <select id={`move-${card.id}`} value="" onChange={(event) => onMove(card.id, event.target.value)} disabled={moveBusy}>
@@ -149,8 +163,6 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       {editing ? (
         <div className="card-edit-view">
           <CardForm card={card} columnId={card.column_id} members={members} onSaved={onChanged} onCancel={() => setEditing(false)} />
-          <ChecklistSection cardId={card.id} items={cardChecklist}
-            onItemsChange={(nextItems) => onChecklistChange(card.id, nextItems)} />
         </div>
       ) : (
         <div className="card-actions">
@@ -266,14 +278,14 @@ export function BoardColumn({ column, cards, columns, checklistItems, members, o
   return (
     <section className="column-card" aria-labelledby={`column-${column.id}`}>
       <div className="column-heading">
-        <h2 id={`column-${column.id}`}>{column.title}</h2>
+        <h2 id={`column-${column.id}`} title={column.title}>{column.title}</h2>
         <div className="column-actions">
-          <button className="button text-button" type="button" onClick={openRename}>Rename</button>
           <div className="column-menu-wrap">
             <button className="button menu-trigger" type="button" ref={menuButtonRef}
+              aria-label={`Actions for ${column.title}`}
               aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={`column-menu-${column.id}`}
               onClick={() => setMenuOpen((open) => !open)}>
-              <span aria-hidden="true">⋯</span><span>Actions</span>
+              <span aria-hidden="true">⋯</span>
             </button>
             {menuOpen && (
               <div className="column-menu" id={`column-menu-${column.id}`} role="menu" aria-label={`Actions for ${column.title}`}
