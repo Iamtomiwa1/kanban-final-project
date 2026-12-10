@@ -144,6 +144,9 @@ a { color: #124da8; font-weight: 700; }
 .card-form .primary { width: auto; }
 .add-card-button { width: 100%; }
 .checklist-toggle { width: 100%; margin: 6px 0 0; }
+.checklist-complete-action { margin: 10px 0; padding: 12px; border: 1px solid #9fb2ce; border-radius: 10px; background: #fff; }
+.checklist-complete-action p { margin: 0 0 8px; }
+.checklist-complete-action .button { width: 100%; white-space: normal; }
 .checklist-section { margin: 16px 0 4px; padding: 16px; border: 1px solid #c7d5e9; border-radius: 12px; background: #fff; }
 .checklist-section h4 { margin: 0 0 6px; font-size: 1rem; }
 .checklist-list { display: grid; gap: 10px; padding: 0; margin: 0 0 18px; list-style: none; }

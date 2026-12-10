@@ -40,3 +40,4 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - Dec 9: Added the board Members list and owner-only invite form using the existing `invite_to_board` RPC. Live multi-account access checks remain.
 - Dec 9: Prepared Netlify build and route configuration, expanded setup and access documentation, and checked repository files for exposed credentials. Deployment remains manual.
 - Dec 10: Replaced visible card edit, move, and delete controls with a keyboard-accessible card actions menu. Card drag and checklist controls remain on the card.
+- Dec 10: Added an explicit completed-checklist label and optional move-to-last-column button, using the existing optimistic reorder path. No automatic moves.

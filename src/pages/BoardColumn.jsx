@@ -16,7 +16,7 @@ function displayDate(value) {
     .format(new Date(`${value}T00:00:00`))
 }
 
-function CardForm({ card, columnId, members, checklistItems = [], onSaved, onCancel }) {
+function CardForm({ card, columnId, members, checklistItems = [], onChecklistDraftChange, onSaved, onCancel }) {
   const [title, setTitle] = useState(card?.title ?? '')
   const [description, setDescription] = useState(card?.description ?? '')
   const [assigneeId, setAssigneeId] = useState(
@@ -134,7 +134,8 @@ function CardForm({ card, columnId, members, checklistItems = [], onSaved, onCan
         <label htmlFor={`${idPrefix}-due`}>Due date</label>
         <input id={`${idPrefix}-due`} type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={Boolean(createdCardId)} />
       </div>
-      <ChecklistDraft idPrefix={idPrefix} items={draftItems} onChange={setDraftItems}
+      <ChecklistDraft idPrefix={idPrefix} items={draftItems}
+        onChange={(nextItems) => { setDraftItems(nextItems); onChecklistDraftChange?.(nextItems) }}
         onPendingChange={setPendingChecklistText} disabled={saving || Boolean(createdCardId)} />
       {error && <p className="message error" role="alert">{error}</p>}
       <div className="form-actions">
@@ -151,6 +152,7 @@ function CardForm({ card, columnId, members, checklistItems = [], onSaved, onCan
 
 function CardItem({ card, members, columns, checklistItems, onChecklistChange, onChanged, onMove, moveBusy }) {
   const [editing, setEditing] = useState(false)
+  const [checklistDraft, setChecklistDraft] = useState(null)
   const [showChecklist, setShowChecklist] = useState(checklistItems.some((item) => item.card_id === card.id))
   const [checklistBusy, setChecklistBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -163,6 +165,9 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
   const cardChecklist = checklistItems.filter((item) => item.card_id === card.id)
     .sort((a, b) => a.position - b.position)
   const doneCount = cardChecklist.filter((item) => item.done).length
+  const allItemsDone = cardChecklist.length > 0 && doneCount === cardChecklist.length
+    && (!editing || !checklistDraft || (checklistDraft.length > 0 && checklistDraft.every((item) => item.done)))
+  const lastColumn = columns[columns.length - 1]
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card', columnId: card.column_id },
@@ -245,6 +250,17 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       <p className="task-meta">Assignee: {assignee?.name ?? (card.assignee_id ? 'Former member' : 'Unassigned')}</p>
       {card.due_date && <p className="task-meta">Due: {displayDate(card.due_date)} {overdue && <strong className="overdue">Overdue</strong>}</p>}
       <p className="task-meta">Checklist: {doneCount} of {cardChecklist.length} done</p>
+      {allItemsDone && (
+        <div className="checklist-complete-action">
+          <p><strong>All items done</strong></p>
+          {lastColumn && card.column_id !== lastColumn.id && (
+            <button className="button secondary" type="button" disabled={moveBusy}
+              onClick={() => onMove(card.id, lastColumn.id)}>
+              Move to {lastColumn.title}
+            </button>
+          )}
+        </div>
+      )}
       <button className="button secondary checklist-toggle" type="button"
         aria-expanded={showChecklist} aria-controls={`checklist-${card.id}`}
         onClick={() => setShowChecklist((shown) => !shown)} disabled={checklistBusy}>
@@ -262,7 +278,8 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       {editing ? (
         <div className="card-edit-view">
           <CardForm card={card} columnId={card.column_id} members={members} checklistItems={cardChecklist}
-            onSaved={onChanged} onCancel={() => setEditing(false)} />
+            onChecklistDraftChange={setChecklistDraft} onSaved={onChanged}
+            onCancel={() => { setEditing(false); setChecklistDraft(null) }} />
         </div>
       ) : null}
     </li>
