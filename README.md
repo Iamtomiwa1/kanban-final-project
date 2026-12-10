@@ -43,13 +43,13 @@ A card is finished when it is in the last column and every item in a nonempty ch
 
 ## Deploy to Netlify
 
-1. Push this repository to your own Git host when ready, then import it into Netlify. This repository has **not** been pushed or deployed by Codex.
+1. The repository is published at https://github.com/Iamtomiwa1/kanban-final-project and imported into Netlify. Future pushes to `main` trigger a new build.
 2. Netlify reads `netlify.toml`: build command `npm run build`, publish directory `dist`, and a rewrite to `index.html` for paths such as `/boards/:id`.
 3. In Netlify site settings, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the same public project values used locally. Do not add a privileged key.
 4. In Supabase Auth URL settings, set the Site URL to the Netlify URL and allow its redirect URL. Then deploy from Netlify.
 5. At the public URL, check signup/login, board access, invitations, card saves, and a direct refresh of `/boards/:id`.
 
-**Live URL:** _Add the public Netlify URL here after deployment._
+**Live URL:** https://kanban-final-project.netlify.app
 
 ## What Codex wrote and what I changed
 
