@@ -168,6 +168,7 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
   const allItemsDone = cardChecklist.length > 0 && doneCount === cardChecklist.length
     && (!editing || !checklistDraft || (checklistDraft.length > 0 && checklistDraft.every((item) => item.done)))
   const lastColumn = columns[columns.length - 1]
+  const showCompleteMove = Boolean(allItemsDone && lastColumn && card.column_id !== lastColumn.id)
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card', columnId: card.column_id },
@@ -234,7 +235,8 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
               }}>
               <button className="menu-item" type="button" role="menuitem" ref={firstMenuItemRef}
                 onClick={() => { setMenuOpen(false); setEditing(true) }}>Edit card</button>
-              {columns.filter((column) => column.id !== card.column_id).map((column) => (
+              {columns.filter((column) => column.id !== card.column_id
+                && (!showCompleteMove || column.id !== lastColumn.id)).map((column) => (
                 <button className="menu-item" type="button" role="menuitem" key={column.id}
                   onClick={() => { setMenuOpen(false); onMove(card.id, column.id) }}>
                   Move to {column.title}
@@ -253,7 +255,7 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       {allItemsDone && (
         <div className="checklist-complete-action">
           <p><strong>All items done</strong></p>
-          {lastColumn && card.column_id !== lastColumn.id && (
+          {showCompleteMove && (
             <button className="button secondary" type="button" disabled={moveBusy}
               onClick={() => onMove(card.id, lastColumn.id)}>
               Move to {lastColumn.title}

@@ -41,3 +41,4 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - Dec 9: Prepared Netlify build and route configuration, expanded setup and access documentation, and checked repository files for exposed credentials. Deployment remains manual.
 - Dec 10: Replaced visible card edit, move, and delete controls with a keyboard-accessible card actions menu. Card drag and checklist controls remain on the card.
 - Dec 10: Added an explicit completed-checklist label and optional move-to-last-column button, using the existing optimistic reorder path. No automatic moves.
+- Dec 10: Removed the duplicate last-column move from card menus while the completed-checklist move button is visible; all other card actions remain in the menu.
