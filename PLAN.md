@@ -44,4 +44,4 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - Dec 10: Added an explicit completed-checklist label and optional move-to-last-column button, using the existing optimistic reorder path. No automatic moves.
 - Dec 10: Removed the duplicate last-column move from card menus while the completed-checklist move button is visible; all other card actions remain in the menu.
 - Dec 10: Added nullable card completion times, seven-day archived-card display, completion countdowns, and unarchive controls. Migration 004 and live behavior remain for the student to verify.
-- Dec 10: Published the repository on GitHub, deployed the public Netlify site, and set the live URL in Supabase Auth. Live signup, board creation, card creation, and saved drag were checked with a test account; a real phone and second account still need verification.
+- Dec 10: Published the repository on GitHub, deployed the public Netlify site, and set the live URL in Supabase Auth. Checked live signup, board and card creation, saved drag, and an invitation. The invited account moved a card on a phone; the card appeared in Done on the laptop after refresh.
