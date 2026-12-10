@@ -39,3 +39,4 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - Dec 9: Added checklist drafts to Add/Edit card forms and simplified on-card checklists to immediate checkboxes. Card creation keeps the card and reports checklist-save failures; no schema changes.
 - Dec 9: Added the board Members list and owner-only invite form using the existing `invite_to_board` RPC. Live multi-account access checks remain.
 - Dec 9: Prepared Netlify build and route configuration, expanded setup and access documentation, and checked repository files for exposed credentials. Deployment remains manual.
+- Dec 10: Replaced visible card edit, move, and delete controls with a keyboard-accessible card actions menu. Card drag and checklist controls remain on the card.

@@ -155,6 +155,9 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
   const [checklistBusy, setChecklistBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButtonRef = useRef(null)
+  const firstMenuItemRef = useRef(null)
   const assignee = members.find((member) => member.id === card.assignee_id)
   const overdue = card.due_date && card.due_date < localToday()
   const cardChecklist = checklistItems.filter((item) => item.card_id === card.id)
@@ -167,8 +170,16 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
   })
   const dragStyle = { transform: CSS.Transform.toString(transform), transition }
 
+  useEffect(() => {
+    if (menuOpen) firstMenuItemRef.current?.focus()
+  }, [menuOpen])
+
   async function handleDelete() {
-    if (!window.confirm(`Delete “${card.title}”?`)) return
+    setMenuOpen(false)
+    if (!window.confirm(`Delete “${card.title}”? This card and its checklist will be permanently deleted.`)) {
+      menuButtonRef.current?.focus()
+      return
+    }
     setError('')
     setDeleting(true)
     try {
@@ -179,16 +190,56 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
     } catch (deleteError) {
       setError(`Could not delete card: ${deleteError.message || 'Please try again.'}`)
       setDeleting(false)
+      menuButtonRef.current?.focus()
     }
   }
 
   return (
     <li className={`task-card${isDragging ? ' dragging' : ''}`} ref={setNodeRef} style={dragStyle}>
-      <button
-        className="button drag-handle" type="button" ref={setActivatorNodeRef}
-        {...attributes} {...listeners} disabled={moveBusy}
-        aria-label={`Drag ${card.title}. Press Space, then use arrow keys to move, and Space to drop.`}
-      >☰ <span>Drag</span></button>
+      <div className="card-top-row">
+        <button
+          className="button drag-handle" type="button" ref={setActivatorNodeRef}
+          {...attributes} {...listeners} disabled={moveBusy}
+          aria-label={`Drag ${card.title}. Press Space, then use arrow keys to move, and Space to drop.`}
+        >☰ <span>Drag</span></button>
+        <div className="card-menu-wrap">
+          <button className="button menu-trigger card-menu-trigger" type="button" ref={menuButtonRef}
+            aria-label="Card actions" aria-haspopup="menu" aria-expanded={menuOpen}
+            aria-controls={`card-menu-${card.id}`} disabled={moveBusy || deleting}
+            onClick={() => setMenuOpen((open) => !open)}>
+            <span aria-hidden="true">⋯</span>
+          </button>
+          {menuOpen && (
+            <div className="column-menu card-menu" id={`card-menu-${card.id}`} role="menu" aria-label={`Actions for ${card.title}`}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setMenuOpen(false)
+                  menuButtonRef.current?.focus()
+                } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  const items = [...event.currentTarget.querySelectorAll('[role="menuitem"]:not(:disabled)')]
+                  const index = items.indexOf(document.activeElement)
+                  const offset = event.key === 'ArrowDown' ? 1 : -1
+                  items[(index + offset + items.length) % items.length]?.focus()
+                }
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
+              }}>
+              <button className="menu-item" type="button" role="menuitem" ref={firstMenuItemRef}
+                onClick={() => { setMenuOpen(false); setEditing(true) }}>Edit card</button>
+              {columns.filter((column) => column.id !== card.column_id).map((column) => (
+                <button className="menu-item" type="button" role="menuitem" key={column.id}
+                  onClick={() => { setMenuOpen(false); onMove(card.id, column.id) }}>
+                  Move to {column.title}
+                </button>
+              ))}
+              <button className="menu-item" type="button" role="menuitem" onClick={handleDelete}>Delete card</button>
+            </div>
+          )}
+        </div>
+      </div>
       <h3>{card.title}</h3>
       {card.description && <p className="task-description">{card.description}</p>}
       <p className="task-meta">Assignee: {assignee?.name ?? (card.assignee_id ? 'Former member' : 'Unassigned')}</p>
@@ -206,26 +257,14 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
             onBusyChange={setChecklistBusy} />
         </div>
       )}
-      <div className="field move-field">
-        <label htmlFor={`move-${card.id}`}>Move to another column</label>
-        <select id={`move-${card.id}`} value="" onChange={(event) => onMove(card.id, event.target.value)} disabled={moveBusy}>
-          <option value="">Move to…</option>
-          {columns.filter((column) => column.id !== card.column_id)
-            .map((column) => <option key={column.id} value={column.id}>{column.title}</option>)}
-        </select>
-      </div>
+      {deleting && <p role="status">Deleting card…</p>}
       {error && <p className="message error" role="alert">{error}</p>}
       {editing ? (
         <div className="card-edit-view">
           <CardForm card={card} columnId={card.column_id} members={members} checklistItems={cardChecklist}
             onSaved={onChanged} onCancel={() => setEditing(false)} />
         </div>
-      ) : (
-        <div className="card-actions">
-          <button className="button secondary" type="button" onClick={() => setEditing(true)}>Edit card</button>
-          <button className="button danger" type="button" onClick={handleDelete} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete card'}</button>
-        </div>
-      )}
+      ) : null}
     </li>
   )
 }

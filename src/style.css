@@ -104,8 +104,12 @@ a { color: #124da8; font-weight: 700; }
 }
 .drag-handle:active { cursor: grabbing; }
 .task-card.dragging { opacity: .65; box-shadow: 0 12px 30px rgb(23 63 126 / 18%); z-index: 5; }
-.move-field { margin: 14px 0 0; }
-.move-field label { font-size: .88rem; }
+.card-top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.card-top-row .drag-handle { margin: 0; }
+.card-menu-wrap { position: relative; }
+.card-menu-trigger { min-width: 48px; min-height: 48px; }
+.card-menu { max-width: min(240px, 80vw); }
+.card-menu .menu-item { white-space: normal; overflow-wrap: anywhere; }
 .column-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
 .column-heading h2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .column-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -133,8 +137,8 @@ a { color: #124da8; font-weight: 700; }
 .task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-meta { margin: 8px 0; font-size: .9rem; }
 .overdue { display: inline-block; margin-left: 5px; color: #8a211d; }
-.card-actions, .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.card-actions .button, .form-actions .button { flex: 1; min-width: 110px; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.form-actions .button { flex: 1; min-width: 110px; }
 .card-form { padding: 16px; margin: 12px 0; background: #eef4fd; border-radius: 12px; }
 .card-form .field { margin-bottom: 14px; }
 .card-form .primary { width: auto; }
