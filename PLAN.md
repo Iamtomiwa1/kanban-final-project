@@ -24,6 +24,7 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - The migration must be applied manually before Supabase-backed features can work.
 - RLS and multi-user behavior need checks with separate real accounts; a local build alone cannot prove access control.
 - Drag ordering needs care when simultaneous users move cards.
+- Completion timestamps are saved through the browser; concurrent edits from multiple devices need manual verification.
 - Netlify environment variables and redirect behavior need verification on the deployed URL.
 
 ## Changelog
@@ -42,3 +43,4 @@ Vite + React frontend, Supabase Auth/Postgres/RLS backend, dnd-kit drag and drop
 - Dec 10: Replaced visible card edit, move, and delete controls with a keyboard-accessible card actions menu. Card drag and checklist controls remain on the card.
 - Dec 10: Added an explicit completed-checklist label and optional move-to-last-column button, using the existing optimistic reorder path. No automatic moves.
 - Dec 10: Removed the duplicate last-column move from card menus while the completed-checklist move button is visible; all other card actions remain in the menu.
+- Dec 10: Added nullable card completion times, seven-day archived-card display, completion countdowns, and unarchive controls. Migration 004 and live behavior remain for the student to verify.

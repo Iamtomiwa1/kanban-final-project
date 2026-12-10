@@ -3,6 +3,7 @@ import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, u
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { supabase } from '../lib/supabase'
 import { moveCards } from '../lib/moveCards'
+import { isArchived, isFinished, nextDoneAt } from '../lib/archive'
 import { BoardColumn } from './BoardColumn'
 
 export function BoardDetail({ boardId, user }) {
@@ -22,6 +23,10 @@ export function BoardDetail({ boardId, user }) {
   const [addingColumn, setAddingColumn] = useState(false)
   const [moveError, setMoveError] = useState('')
   const [moveBusy, setMoveBusy] = useState(false)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [showArchived, setShowArchived] = useState(false)
+  const [archiveError, setArchiveError] = useState('')
+  const [unarchivingId, setUnarchivingId] = useState(null)
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteError, setInviteError] = useState('')
   const [inviteSuccess, setInviteSuccess] = useState('')
@@ -32,6 +37,11 @@ export function BoardDetail({ boardId, user }) {
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -53,7 +63,7 @@ export function BoardDetail({ boardId, user }) {
         const memberRows = membersResult.data ?? []
         const [cardsResult, profilesResult] = await Promise.all([
           loadedColumns.length
-            ? supabase.from('cards').select('id, column_id, title, description, assignee_id, due_date, position')
+            ? supabase.from('cards').select('id, column_id, title, description, assignee_id, due_date, position, done_at')
               .in('column_id', loadedColumns.map((column) => column.id)).order('position')
             : Promise.resolve({ data: [], error: null }),
           memberRows.length
@@ -176,10 +186,23 @@ export function BoardDetail({ boardId, user }) {
     if (!move) return
 
     const previousCards = cards
+    const movingCard = cards.find((card) => card.id === cardId)
+    const cardItems = checklistItems.filter((item) => item.card_id === cardId)
+    const lastColumnId = columns[columns.length - 1]?.id
+    const movedCard = move.nextCards.find((card) => card.id === cardId)
+    const nextAt = nextDoneAt(
+      movingCard,
+      isFinished(movingCard, cardItems, lastColumnId),
+      isFinished(movedCard, cardItems, lastColumnId),
+      new Date().toISOString(),
+    )
+    const doneAtChanged = nextAt !== movingCard.done_at
+    const nextCards = move.nextCards.map((card) => card.id === cardId ? { ...card, done_at: nextAt } : card)
     moveInFlight.current = true
     setMoveBusy(true)
     setMoveError('')
-    setCards(move.nextCards)
+    setCards(nextCards)
+    let reorderSaved = false
     try {
       const { error } = await supabase.rpc('reorder_board_cards', {
         p_board_id: boardId,
@@ -188,9 +211,36 @@ export function BoardDetail({ boardId, user }) {
         p_target_column_ids: move.ordered.map((card) => card.column_id),
       })
       if (error) throw error
+      reorderSaved = true
+      if (doneAtChanged) {
+        const { data, error: doneAtError } = await supabase.from('cards')
+          .update({ done_at: nextAt }).eq('id', cardId).select('id').single()
+        if (doneAtError || !data) throw doneAtError || new Error('Completion time could not be saved')
+      }
     } catch (error) {
       setCards(previousCards)
-      setMoveError(`Could not save card order: ${error.message || 'Please try again.'} The card was returned to its previous position.`)
+      let restoreFailed = false
+      if (reorderSaved) {
+        try {
+          const previousOrder = move.affectedColumnIds.flatMap((columnId) => previousCards
+            .filter((card) => card.column_id === columnId).sort((a, b) => a.position - b.position))
+          const { error: restoreError } = await supabase.rpc('reorder_board_cards', {
+            p_board_id: boardId,
+            p_affected_column_ids: move.affectedColumnIds,
+            p_card_ids: previousOrder.map((card) => card.id),
+            p_target_column_ids: previousOrder.map((card) => card.column_id),
+          })
+          if (restoreError) restoreFailed = true
+          if (doneAtChanged) {
+            const { error: restoreDoneAtError } = await supabase.from('cards')
+              .update({ done_at: movingCard.done_at }).eq('id', cardId)
+            if (restoreDoneAtError) restoreFailed = true
+          }
+        } catch { restoreFailed = true }
+      }
+      setMoveError(restoreFailed
+        ? `Could not save the move: ${error.message || 'Please try again.'} Server cleanup could not be confirmed. Refresh the board before continuing.`
+        : `Could not save the move: ${error.message || 'Please try again.'} The card was returned to its previous position.`)
     } finally {
       moveInFlight.current = false
       setMoveBusy(false)
@@ -211,6 +261,31 @@ export function BoardDetail({ boardId, user }) {
       ...nextItems,
     ])
   }
+
+  function updateDoneAtForCard(cardId, doneAt) {
+    setCards((current) => current.map((card) => card.id === cardId ? { ...card, done_at: doneAt } : card))
+  }
+
+  async function handleUnarchive(card) {
+    setArchiveError('')
+    setUnarchivingId(card.id)
+    const restoredAt = new Date().toISOString()
+    updateDoneAtForCard(card.id, restoredAt)
+    try {
+      const { data, error } = await supabase.from('cards')
+        .update({ done_at: restoredAt }).eq('id', card.id).select('id').single()
+      if (error || !data) throw error || new Error('Unarchive could not be confirmed')
+    } catch (error) {
+      updateDoneAtForCard(card.id, card.done_at)
+      setArchiveError(`Could not unarchive card: ${error.message || 'Please try again.'} The card was returned to the archive.`)
+    } finally {
+      setUnarchivingId(null)
+    }
+  }
+
+  const archivedCards = cards.filter((card) => isArchived(card, nowMs))
+  const visibleCards = cards.filter((card) => !isArchived(card, nowMs))
+  const lastColumnId = columns[columns.length - 1]?.id
 
   return (
     <>
@@ -273,6 +348,27 @@ export function BoardDetail({ boardId, user }) {
           </form>
           {columnError && <p className="message error" role="alert">{columnError}</p>}
           {moveError && <p className="message error" role="alert">{moveError}</p>}
+          <section className="archive-section" aria-labelledby="archive-title">
+            <h2 id="archive-title">Archived cards</h2>
+            <button className="button secondary" type="button" aria-expanded={showArchived}
+              onClick={() => setShowArchived((shown) => !shown)}>
+              {showArchived ? 'Hide archived' : `Show archived (${archivedCards.length})`}
+            </button>
+            {archiveError && <p className="message error" role="alert">{archiveError}</p>}
+            {showArchived && (archivedCards.length === 0 ? <p>No archived cards.</p> : (
+              <ul className="archived-list">
+                {archivedCards.map((card) => (
+                  <li key={card.id}>
+                    <span><strong>{card.title}</strong> — {columns.find((column) => column.id === card.column_id)?.title || 'Unknown column'}</span>
+                    <button className="button secondary" type="button" disabled={unarchivingId === card.id}
+                      onClick={() => handleUnarchive(card)}>
+                      {unarchivingId === card.id ? 'Unarchiving…' : 'Unarchive'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </section>
           <p className="drag-help">Drag a card by its handle. On a phone, press and hold the handle. With a keyboard, focus the handle, press Space, use arrow keys, then press Space again.</p>
 
           {columns.length === 0 ? (
@@ -288,11 +384,14 @@ export function BoardDetail({ boardId, user }) {
                     key={column.id}
                     column={column}
                     columns={columns}
-                    cards={cards.filter((card) => card.column_id === column.id)}
+                    cards={visibleCards.filter((card) => card.column_id === column.id)}
                     checklistItems={checklistItems}
+                    lastColumnId={lastColumnId}
+                    nowMs={nowMs}
                     members={members}
                     onChanged={() => setReloadKey((key) => key + 1)}
                     onChecklistChange={updateChecklistForCard}
+                    onDoneAtChange={updateDoneAtForCard}
                     onMove={handleMove}
                     moveBusy={moveBusy}
                   />

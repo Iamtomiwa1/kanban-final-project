@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { supabase } from '../lib/supabase'
 import { ChecklistSection } from './ChecklistSection'
 import { ChecklistDraft } from './ChecklistDraft'
+import { daysUntilArchive, isFinished, nextDoneAt } from '../lib/archive'
 
 function localToday() {
   const now = new Date()
@@ -16,7 +17,7 @@ function displayDate(value) {
     .format(new Date(`${value}T00:00:00`))
 }
 
-function CardForm({ card, columnId, members, checklistItems = [], onChecklistDraftChange, onSaved, onCancel }) {
+function CardForm({ card, columnId, lastColumnId, members, checklistItems = [], onChecklistDraftChange, onDoneAtChange, onSaved, onCancel }) {
   const [title, setTitle] = useState(card?.title ?? '')
   const [description, setDescription] = useState(card?.description ?? '')
   const [assigneeId, setAssigneeId] = useState(
@@ -48,6 +49,11 @@ function CardForm({ card, columnId, members, checklistItems = [], onChecklistDra
     }
 
     setSaving(true)
+    const finishedBefore = card ? isFinished(card, checklistItems, lastColumnId) : false
+    const formCard = card ?? { column_id: columnId, done_at: null }
+    const nextAt = nextDoneAt(formCard, finishedBefore,
+      isFinished(formCard, draftItems, lastColumnId), new Date().toISOString())
+    if (card && nextAt !== card.done_at) onDoneAtChange?.(nextAt)
     try {
       const values = {
         title: cleanTitle,
@@ -79,6 +85,11 @@ function CardForm({ card, columnId, members, checklistItems = [], onChecklistDra
             throw new Error(`Card details saved, but checklist removals were not fully saved: ${removeError?.message || 'Deletion could not be confirmed'}. Keep this form open and try Save card again.`)
           }
         }
+        if (nextAt !== card.done_at) {
+          const { data: savedCard, error: doneAtError } = await supabase.from('cards')
+            .update({ done_at: nextAt }).eq('id', card.id).select('id').single()
+          if (doneAtError || !savedCard) throw new Error(`Could not save the card's completion time: ${doneAtError?.message || 'Update could not be confirmed'}. Keep this form open and try again.`)
+        }
       } else {
         const { data: lastCard, error: positionError } = await supabase.from('cards')
           .select('position').eq('column_id', columnId)
@@ -104,9 +115,19 @@ function CardForm({ card, columnId, members, checklistItems = [], onChecklistDra
             return
           }
         }
+        if (nextAt) {
+          const { data: savedCard, error: doneAtError } = await supabase.from('cards')
+            .update({ done_at: nextAt }).eq('id', createdCard.id).select('id').single()
+          if (doneAtError || !savedCard) {
+            setCreatedCardId(createdCard.id)
+            setError(`The card and checklist were saved, but the completion time was not saved: ${doneAtError?.message || 'Update could not be confirmed'}. The card remains on this board.`)
+            return
+          }
+        }
       }
       onSaved()
     } catch (saveError) {
+      if (card && nextAt !== card.done_at) onDoneAtChange?.(card.done_at)
       setError(saveError.message || 'Could not save card. Please try again.')
     } finally {
       setSaving(false)
@@ -150,7 +171,7 @@ function CardForm({ card, columnId, members, checklistItems = [], onChecklistDra
   )
 }
 
-function CardItem({ card, members, columns, checklistItems, onChecklistChange, onChanged, onMove, moveBusy }) {
+function CardItem({ card, members, columns, checklistItems, lastColumnId, nowMs, onChecklistChange, onDoneAtChange, onChanged, onMove, moveBusy }) {
   const [editing, setEditing] = useState(false)
   const [checklistDraft, setChecklistDraft] = useState(null)
   const [showChecklist, setShowChecklist] = useState(checklistItems.some((item) => item.card_id === card.id))
@@ -169,6 +190,7 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
     && (!editing || !checklistDraft || (checklistDraft.length > 0 && checklistDraft.every((item) => item.done)))
   const lastColumn = columns[columns.length - 1]
   const showCompleteMove = Boolean(allItemsDone && lastColumn && card.column_id !== lastColumn.id)
+  const finished = isFinished(card, cardChecklist, lastColumnId)
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card', columnId: card.column_id },
@@ -251,6 +273,7 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       {card.description && <p className="task-description">{card.description}</p>}
       <p className="task-meta">Assignee: {assignee?.name ?? (card.assignee_id ? 'Former member' : 'Unassigned')}</p>
       {card.due_date && <p className="task-meta">Due: {displayDate(card.due_date)} {overdue && <strong className="overdue">Overdue</strong>}</p>}
+      {finished && card.done_at && <p className="task-meta archive-countdown">Archives in {daysUntilArchive(card.done_at, nowMs)} days</p>}
       <p className="task-meta">Checklist: {doneCount} of {cardChecklist.length} done</p>
       {allItemsDone && (
         <div className="checklist-complete-action">
@@ -270,8 +293,9 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       </button>
       {showChecklist && (
         <div id={`checklist-${card.id}`}>
-          <ChecklistSection cardId={card.id} items={cardChecklist}
+          <ChecklistSection card={card} lastColumnId={lastColumnId} items={cardChecklist}
             onItemsChange={(nextItems) => onChecklistChange(card.id, nextItems)}
+            onDoneAtChange={(doneAt) => onDoneAtChange(card.id, doneAt)}
             onBusyChange={setChecklistBusy} />
         </div>
       )}
@@ -279,8 +303,9 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
       {error && <p className="message error" role="alert">{error}</p>}
       {editing ? (
         <div className="card-edit-view">
-          <CardForm card={card} columnId={card.column_id} members={members} checklistItems={cardChecklist}
+          <CardForm card={card} columnId={card.column_id} lastColumnId={lastColumnId} members={members} checklistItems={cardChecklist}
             onChecklistDraftChange={setChecklistDraft} onSaved={onChanged}
+            onDoneAtChange={(doneAt) => onDoneAtChange(card.id, doneAt)}
             onCancel={() => { setEditing(false); setChecklistDraft(null) }} />
         </div>
       ) : null}
@@ -288,7 +313,7 @@ function CardItem({ card, members, columns, checklistItems, onChecklistChange, o
   )
 }
 
-export function BoardColumn({ column, cards, columns, checklistItems, members, onChanged, onChecklistChange, onMove, moveBusy }) {
+export function BoardColumn({ column, cards, columns, checklistItems, lastColumnId, nowMs, members, onChanged, onChecklistChange, onDoneAtChange, onMove, moveBusy }) {
   const [renaming, setRenaming] = useState(false)
   const [renameTitle, setRenameTitle] = useState(column.title)
   const [renameBusy, setRenameBusy] = useState(false)
@@ -461,13 +486,14 @@ export function BoardColumn({ column, cards, columns, checklistItems, members, o
           {cards.length === 0 ? <p className="column-empty">No cards yet. Drop a card here.</p> : (
             <ul className="task-list">{cards.map((card) => (
               <CardItem card={card} members={members} columns={columns} checklistItems={checklistItems}
+                lastColumnId={lastColumnId} nowMs={nowMs} onDoneAtChange={onDoneAtChange}
                 onChecklistChange={onChecklistChange} onChanged={onChanged}
                 onMove={onMove} moveBusy={moveBusy} key={card.id} />
             ))}</ul>
           )}
         </SortableContext>
         {addingCard ? (
-          <CardForm columnId={column.id} members={members} onSaved={onChanged} onCancel={() => setAddingCard(false)} />
+          <CardForm columnId={column.id} lastColumnId={lastColumnId} members={members} onSaved={onChanged} onCancel={() => setAddingCard(false)} />
         ) : (
           <button className="button secondary add-card-button" type="button" onClick={() => setAddingCard(true)}>Add card</button>
         )}

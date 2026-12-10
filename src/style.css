@@ -137,6 +137,14 @@ a { color: #124da8; font-weight: 700; }
 .task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-meta { margin: 8px 0; font-size: .9rem; }
 .overdue { display: inline-block; margin-left: 5px; color: #8a211d; }
+.archive-countdown { color: #9c2520 !important; font-weight: 700; }
+.archive-section { margin: 0 0 22px; padding: 16px; border: 1px solid #c7d5e9; border-radius: 12px; background: #fff; }
+.archive-section h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.archive-section > .button { width: auto; min-height: 48px; }
+.archived-list { display: grid; gap: 10px; padding: 0; margin: 14px 0 0; list-style: none; }
+.archived-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid #dbe3ef; border-radius: 10px; }
+.archived-list li span { min-width: 0; overflow-wrap: anywhere; }
+.archived-list .button { width: auto; min-height: 48px; flex: none; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .form-actions .button { flex: 1; min-width: 110px; }
 .card-form { padding: 16px; margin: 12px 0; background: #eef4fd; border-radius: 12px; }
@@ -186,4 +194,6 @@ a { color: #124da8; font-weight: 700; }
   .add-column-form .button { width: 100%; }
   .column-grid { grid-template-columns: 1fr; }
   .column-card { min-height: 150px; }
+  .archived-list li { align-items: stretch; flex-direction: column; }
+  .archived-list .button { width: 100%; }
 }

@@ -17,6 +17,7 @@ Run these files **once each, in order**, in the Supabase SQL Editor. If a migrat
 1. `supabase/migrations/001_init.sql` creates the tables, signup profile trigger, membership helper, invite function, grants, and initial RLS policies.
 2. `supabase/migrations/002_reorder_cards.sql` adds the atomic card reorder function used by drag and drop.
 3. `supabase/migrations/003_card_checklist.sql` adds checklist items and their RLS policies.
+4. `supabase/migrations/004_card_done_at.sql` adds the nullable card completion timestamp and starts the seven-day window for existing finished cards. It uses the existing cards RLS policies.
 
 ## Database schema
 
@@ -26,8 +27,10 @@ Run these files **once each, in order**, in the Supabase SQL Editor. If a migrat
 | `boards` | Board name and owner. |
 | `board_members` | Users allowed on a board, with owner or member role. |
 | `columns` | Board columns and their positions. |
-| `cards` | Column cards with title, description, assignee, due date, and position. |
+| `cards` | Column cards with title, description, assignee, due date, position, and nullable `done_at` completion time. |
 | `card_checklist_items` | Card checklist text, done state, and position; removed automatically with its card. |
+
+A card is finished when it is in the last column and every item in a nonempty checklist is done. Its `done_at` value starts a seven-day window. After that, the board hides the card in its archived list without deleting it. Unarchive starts another seven-day window.
 
 ## Access rules
 
